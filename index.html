@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>カルテ要約ツール（無料・ブラウザ内で全処理）</title>
-  <meta name="description" content="PDF / DOCX / TXT をアップロードして、ブラウザ内LLMでカルテ用テンプレにMarkdown出力。サーバ・APIキー不要。" />
+  <meta name="description" content="PDF / DOCX / TXT をアップロードして、ブラウザ内LLMでカルテ用テンプレにMarkdown出力。サーバ・APIキー不要。GitHub Pages対応。" />
   <style>
     :root{--bg:#0b0f14;--card:#121826;--ink:#e6edf3;--muted:#9fb0c0;--acc:#5fd3a1;--warn:#f0b429;--err:#ff6b6b}
     html,body{height:100%}
@@ -19,7 +19,7 @@
     .row{display:grid;gap:12px}
     @media(min-width:720px){.row{grid-template-columns:1fr 1fr}}
     .actions{display:flex;gap:8px;flex-wrap:wrap}
-    .actions button{flex:1}
+    .actions button{flex:1;pointer-events:auto}
     button{cursor:pointer}
     .primary{background:var(--acc);color:#072014;border:none;font-weight:700}
     .ghost{background:transparent;border:1px dashed #344a63}
@@ -32,8 +32,9 @@
     .kicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .err{color:var(--err)}
     .ok{color:var(--acc)}
-    .drop{border:1px dashed #2a3d57;border-radius:12px;padding:10px;text-align:center;color:#9bb0c6}
+    .drop{border:1px dashed #2a3d57;border-radius:12px;padding:10px;text-align:center;color:#9bb0c6;position:relative}
     .drop.drag{background:#0e1a2a}
+    noscript{display:block;background:#3a0f10;color:#ffdede;padding:12px;border-radius:12px;margin-top:8px}
   </style>
 </head>
 <body>
@@ -75,13 +76,13 @@
 
       <div style="margin-top:16px">
         <div class="actions">
-          <button id="run" class="primary">要約を作成</button>
-          <button id="copy" class="ghost">コピー</button>
-          <button id="download" class="ghost">Markdownをダウンロード</button>
-          <button id="clear" class="ghost">リセット</button>
+          <button id="run" class="primary" type="button" disabled>要約を作成</button>
+          <button id="copy" class="ghost" type="button">コピー</button>
+          <button id="download" class="ghost" type="button">Markdownをダウンロード</button>
+          <button id="clear" class="ghost" type="button">リセット</button>
         </div>
         <div class="progress" style="margin-top:12px"><div id="pbar" class="bar"></div></div>
-        <div id="status" class="tiny" style="margin-top:6px">未実行</div>
+        <div id="status" class="tiny" style="margin-top:6px">初期化中… ライブラリ読み込みを待機</div>
       </div>
     </div>
 
@@ -92,9 +93,11 @@
     </div>
 
     <div class="tiny">Tips: 長文PDF/DOCXは自動でチャンク分割→段階要約→最終整形。初回のみモデルを端末にキャッシュ（数百MB〜）。WebGPU未対応でも動作しますが速度は低下します。</div>
+
+    <noscript>このアプリを利用するには JavaScript を有効にしてください。</noscript>
   </div>
 
-  <!-- 依存ライブラリ（すべてCDN） -->
+  <!-- 依存ライブラリ（CDN） -->
   <!-- PDF.js -->
   <script src="https://unpkg.com/pdfjs-dist@3.2.146/build/pdf.min.js"></script>
   <script>
@@ -105,45 +108,51 @@
   <!-- DOCX → Text: mammoth.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.10.0/mammoth.browser.min.js"></script>
 
-  <!-- WebLLM (ESM) -->
+  <!-- メインスクリプト（動的importでCDNフォールバック対応） -->
   <script type="module">
-    import * as webllm from 'https://unpkg.com/@mlc-ai/web-llm@0.2.79/lib/index.js';
-
     const $ = (s)=>document.querySelector(s);
     const el = { file:$('#file'), model:$('#model'), manual:$('#manual'), run:$('#run'), copy:$('#copy'), dl:$('#download'), out:$('#out'), bar:$('#pbar'), status:$('#status'), gpu:$('#gpu'), clear:$('#clear'), drop:$('#drop') };
 
-    // UI: Drag & Drop
+    // Drag & Drop UI
     ;(()=>{
       const prevent = e=>{ e.preventDefault(); e.stopPropagation(); };
-      ['dragenter','dragover','dragleave','drop'].forEach(ev=>{
-        document.body.addEventListener(ev, prevent, false);
-      });
-      ['dragenter','dragover'].forEach(ev=>{
-        el.drop.addEventListener(ev, ()=> el.drop.classList.add('drag'));
-      });
-      ['dragleave','drop'].forEach(ev=>{
-        el.drop.addEventListener(ev, ()=> el.drop.classList.remove('drag'));
-      });
-      el.drop.addEventListener('drop', e=>{
-        const files = e.dataTransfer.files;
-        if (files && files.length) el.file.files = files;
-      });
+      ['dragenter','dragover','dragleave','drop'].forEach(ev=>{ document.body.addEventListener(ev, prevent, false); });
+      ['dragenter','dragover'].forEach(()=>{ el.drop?.classList.add('drag'); });
+      ['dragleave','drop'].forEach(()=>{ el.drop?.classList.remove('drag'); });
+      el.drop?.addEventListener('drop', e=>{ const files = e.dataTransfer.files; if (files && files.length) el.file.files = files; });
     })();
 
-    // WebGPU チェック
-    if (navigator.gpu) {
-      el.gpu.innerHTML = 'WebGPU: <span class="ok">利用可（高速）</span>';
-    } else {
-      el.gpu.innerHTML = 'WebGPU: <span class="err">未対応</span>（CPU/WASMで実行、時間がかかる場合があります）';
+    // WebGPUチェック
+    if (navigator.gpu) { el.gpu.innerHTML = 'WebGPU: <span class="ok">利用可（高速）</span>'; }
+    else { el.gpu.innerHTML = 'WebGPU: <span class="err">未対応</span>（CPU/WASMで実行、時間がかかる場合があります）'; }
+
+    function setProgress(pct, msg){ if(el.bar) el.bar.style.width = `${Math.min(100,Math.max(0,pct))}%`; if(msg) el.status.textContent = msg; }
+
+    // WebLLM のCDNフォールバック
+    let webllm = null;
+    const cdns = [
+      'https://unpkg.com/@mlc-ai/web-llm@0.2.79/lib/index.js',
+      'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/lib/index.js'
+    ];
+    for (const url of cdns){
+      try{ webllm = await import(url); break; } catch(e){ console.warn('WebLLM import failed:', url, e); }
+    }
+    if (!webllm){
+      setProgress(0, 'エラー: WebLLMが読み込めません。ネットワーク/社内フィルタを確認してください。');
+      // クリック不能に見える問題: 初期化未完了ではボタン無効化
+      el.run.disabled = true;
+      throw new Error('WebLLM import failed');
     }
 
-    let engine = null;
-    function setProgress(pct, msg){ el.bar.style.width = `${Math.min(100,Math.max(0,pct))}%`; if(msg) el.status.textContent = msg; }
+    // ライブラリ読込に成功 → ボタンを有効化
+    el.run.disabled = false;
+    setProgress(2, 'モデル初期化を開始できます');
 
+    let engine = null;
     async function ensureEngine(){
       if (engine) return engine;
       const modelId = el.model.value;
-      setProgress(2, `モデル初期化中: ${modelId}`);
+      setProgress(5, `モデル初期化中: ${modelId}`);
       engine = await webllm.CreateMLCEngine(modelId, {
         initProgressCallback: (info) => {
           const pct = Math.round((info.progress || 0) * 100);
@@ -157,9 +166,7 @@
     async function readFileAsText(file){
       if (!file) return '';
       const ext = (file.name.split('.').pop()||'').toLowerCase();
-      if (['txt','md','markdown'].includes(ext)){
-        return await file.text();
-      }
+      if (['txt','md','markdown'].includes(ext)) return await file.text();
       if (ext === 'docx'){
         const buf = await file.arrayBuffer();
         const { value } = await window.mammoth.extractRawText({ arrayBuffer: buf });
@@ -174,52 +181,20 @@
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
           const strings = content.items.map(it => it.str);
-          text += strings.join(' ') + "
-
-";
+          text += strings.join(' ') + "\n\n";
         }
         return text;
       }
-      throw new Error('未対応の拡張子です: ' + ext);
+      throw new Error('未対応の拡張子です');
     }
 
     function chunk(str, size=6000){
-      // 日本語でも安全にざっくり分割（コードポイント単位で分ける）
-      const out=[]; let i=0; const len=[...str];
-      while(i<len.length){ out.push(len.slice(i, i+size).join('')); i+=size; }
+      const out=[]; let i=0; const arr=[...str];
+      while(i<arr.length){ out.push(arr.slice(i, i+size).join('')); i+=size; }
       return out;
     }
 
-    const TEMPLATE = `### 【[日付] [面談名] 記録】
-
-#### 参加者
-- 進行・回答者：
-- 相談者：
-- その他の参加者：
-
----
-
-## 1. 相談内容
-
-### (1) 相談者の現状・背景（できる限り詳細に、文章形式で記述）
-
-### (2) 相談者の課題・悩み（箇条書き＋必要に応じて補足説明）
-
----
-
-## 2. 回答とアドバイス
-
-### (1) 回答者の分析・見解（医学的・心理的な見立て、状況理解）
-
-### (2) 具体的な対応策・提案（家庭・学校・本人への関わりを含む）
-
----
-
-## 3. 今後のアクションプラン（できるだけ具体的に、優先順位を含めて）
-
----
-
-### まとめ（全体の方向性・支援の視点・安心を与える言葉を含めて記述）`;
+    const TEMPLATE = `### 【[日付] [面談名] 記録】\n\n#### 参加者\n- 進行・回答者：\n- 相談者：\n- その他の参加者：\n\n---\n\n## 1. 相談内容\n\n### (1) 相談者の現状・背景（できる限り詳細に、文章形式で記述）\n\n### (2) 相談者の課題・悩み（箇条書き＋必要に応じて補足説明）\n\n---\n\n## 2. 回答とアドバイス\n\n### (1) 回答者の分析・見解（医学的・心理的な見立て、状況理解）\n\n### (2) 具体的な対応策・提案（家庭・学校・本人への関わりを含む）\n\n---\n\n## 3. 今後のアクションプラン（できるだけ具体的に、優先順位を含めて）\n\n---\n\n### まとめ（全体の方向性・支援の視点・安心を与える言葉を含めて記述）`;
 
     const SYS = `あなたは日本語で専門的かつ簡潔に記述する専門ライターです。与えられた資料から、指示された「カルテ用」テンプレートに厳密に沿ってMarkdownでまとめてください。事実に忠実に、過剰な推測や誇張は避けます。見出し・区切り線・箇条書きの体裁を必ず維持してください。`;
 
@@ -239,26 +214,76 @@
     function buildChunkPrompt(text){
       return [
         { role:'system', content: SYS },
-        { role:'user', content: `以下は資料の一部です。後で全体を統合します。重要な事実・エピソード・数値・発言・時系列を「簡潔な箇条書きメモ」で抽出してください。最大20項目。原文のニュアンスを保ちます。
-
---- 元テキスト ---
-${text}` }
+        { role:'user', content: `以下は資料の一部です。後で全体を統合します。重要な事実・エピソード・数値・発言・時系列を「簡潔な箇条書きメモ」で抽出してください。最大20項目。原文のニュアンスを保ちます。\n\n--- 元テキスト ---\n${text}` }
       ];
     }
 
     function buildFinalPrompt(bullets){
       return [
         { role:'system', content: SYS },
-        { role:'user', content: `以下の箇条書きメモのみを根拠に、テンプレートに厳密準拠でカルテを作成してください。推測での補完は禁止。
-
-【テンプレート】
-${TEMPLATE}
-
-【箇条書きメモ（統合）】
-${bullets}
-
-出力はMarkdownのみ。冒頭にテンプレートのタイトル行を含め、適切に要約・構成してください。` }
+        { role:'user', content: `以下の箇条書きメモのみを根拠に、テンプレートに厳密準拠でカルテを作成してください。推測での補完は禁止。\n\n【テンプレート】\n${TEMPLATE}\n\n【箇条書きメモ（統合）】\n${bullets}\n\n出力はMarkdownのみ。冒頭にテンプレートのタイトル行を含め、適切に要約・構成してください。` }
       ];
     }
 
-    function sanitize(s){ return s.replace(/
+    function sanitize(s){ return (s||'').replace(/\u0000/g,'').trim(); }
+
+    // クリック: 初期状態で無効だが、WebLLM読込後に有効化される
+    el.run.addEventListener('click', async () => {
+      try{
+        if (el.run.disabled) { setProgress(0, 'まだ初期化中です。数秒お待ちください。'); return; }
+        el.out.value = '';
+        setProgress(1, '入力を準備中…');
+        const file = el.file.files?.[0] || null;
+        const pasted = sanitize(el.manual.value);
+        const text = pasted || await readFileAsText(file);
+        if (!text) { setProgress(0, 'テキストがありません（ファイル選択 or ペースト）'); return; }
+
+        setProgress(5, 'チャンク分割…');
+        const chunks = chunk(text, 6000);
+
+        // 1段階目：各チャンクを要点抽出
+        let allBullets = '';
+        for (let i=0;i<chunks.length;i++){
+          setProgress(5 + Math.round((i/chunks.length)*60), `要点抽出 ${i+1}/${chunks.length}`);
+          const memo = await chat( buildChunkPrompt(chunks[i]) );
+          allBullets += `\n\n### Memo ${i+1}\n` + memo;
+        }
+
+        // 2段階目：統合して最終カルテ整形（ストリーミング表示）
+        setProgress(75, '最終整形…');
+        const finalMd = await chat( buildFinalPrompt(allBullets), true );
+        el.out.value = finalMd;
+        setProgress(100, '完了');
+      }catch(err){
+        console.error(err);
+        setProgress(0, 'エラー: ' + (err?.message || err));
+      }
+    });
+
+    el.copy.addEventListener('click', async ()=>{
+      if (!el.out.value) return; await navigator.clipboard.writeText(el.out.value); el.status.textContent = 'コピーしました';
+    });
+
+    el.dl.addEventListener('click', ()=>{
+      if (!el.out.value) return;
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth()+1).padStart(2,'0');
+      const d = String(now.getDate()).padStart(2,'0');
+      const blob = new Blob([el.out.value], { type:'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `karte-summary_${y}${m}${d}.md`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    el.clear.addEventListener('click', ()=>{
+      el.file.value = '';
+      el.manual.value = '';
+      el.out.value = '';
+      setProgress(0, '未実行');
+    });
+  </script>
+</body>
+</html>
