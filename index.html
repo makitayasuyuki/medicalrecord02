@@ -9,15 +9,16 @@
     :root{--bg:#0b0f14;--card:#121826;--ink:#e6edf3;--muted:#9fb0c0;--acc:#5fd3a1;--warn:#f0b429;--err:#ff6b6b}
     html,body{height:100%}
     body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji"}
-    .wrap{max-width:1000px;margin:0 auto;padding:24px}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
     h1{font-size:clamp(20px,3vw,28px);margin:0 0 8px}
+    h3{margin:0 0 8px}
     .sub{color:var(--muted);margin:0 0 16px}
     .card{background:var(--card);border:1px solid #1e2a3a;border-radius:16px;padding:16px;margin:16px 0;box-shadow:0 4px 20px rgba(0,0,0,.25)}
     label{display:block;margin:.25rem 0 .5rem;color:var(--muted)}
-    select,input[type=file],textarea,button{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #263449;background:#0f1624;color:var(--ink);padding:12px}
-    textarea{min-height:220px;line-height:1.6}
+    select,input[type=file],textarea,button,input[type=text],input[type=date]{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #263449;background:#0f1624;color:var(--ink);padding:12px}
+    textarea{min-height:160px;line-height:1.6}
     .row{display:grid;gap:12px}
-    @media(min-width:720px){.row{grid-template-columns:1fr 1fr}}
+    @media(min-width:880px){.row{grid-template-columns:1fr 1fr}}
     .actions{display:flex;gap:8px;flex-wrap:wrap}
     .actions button{flex:1;pointer-events:auto}
     button{cursor:pointer}
@@ -30,11 +31,13 @@
     .bar{height:100%;width:0%;background:linear-gradient(90deg,var(--warn),#62d6f6);transition:width .2s}
     .foot{margin-top:8px;color:#88a0b6}
     .kicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .err{color:var(--err)}
-    .ok{color:var(--acc)}
+    .err{color:var(--err)} .ok{color:var(--acc)}
     .drop{border:1px dashed #2a3d57;border-radius:12px;padding:10px;text-align:center;color:#9bb0c6;position:relative}
     .drop.drag{background:#0e1a2a}
     noscript{display:block;background:#3a0f10;color:#ffdede;padding:12px;border-radius:12px;margin-top:8px}
+    details > summary{cursor:pointer;color:#b9d9ff}
+    .grid3{display:grid;gap:10px}
+    @media(min-width:880px){.grid3{grid-template-columns:1fr 1fr 1fr}}
   </style>
 </head>
 <body>
@@ -76,7 +79,7 @@
 
       <div style="margin-top:16px">
         <div class="actions">
-          <button id="run" class="primary" type="button" disabled>要約を作成</button>
+          <button id="run" class="primary" type="button" disabled>要約を作成（LLM）</button>
           <button id="copy" class="ghost" type="button">コピー</button>
           <button id="download" class="ghost" type="button">Markdownをダウンロード</button>
           <button id="clear" class="ghost" type="button">リセット</button>
@@ -86,67 +89,153 @@
       </div>
     </div>
 
+    <details class="card">
+      <summary>🧭 入力ガイド（最低限ここだけ入れてください）</summary>
+      <div class="grid3">
+        <div>
+          <h3>必須（最低限）</h3>
+          <ul class="tiny">
+            <li>日時・面談名（例：2025/09/03 田中さん家庭面談）</li>
+            <li>参加者（進行/相談者/同席者）</li>
+            <li>事実のメモ（発言・数字・出来事・時系列）</li>
+          </ul>
+        </div>
+        <div>
+          <h3>あると精度UP</h3>
+          <ul class="tiny">
+            <li>課題の箇条書き（2〜6項目）</li>
+            <li>観察・医療/心理的所見（短文でOK）</li>
+            <li>次回までのアクション（期日/担当）</li>
+          </ul>
+        </div>
+        <div>
+          <h3>入力サンプル（貼付OK）</h3>
+          <pre class="tiny mono">2025/09/03 田中さん面談
+進行: 松下 / 相談者: 田中 / 同席: 母
+背景: 夏休み明けから起立困難、朝は頭痛。
+課題: 欠席増、生活リズム、宿題遅延。
+出来事: 8/30学校で友人トラブル、以降不安強い。
+数値: 欠席6日/10日。
+所見: 睡眠リズム後退、ゲームは夜1h程度。
+希望: 家庭でできる対策、学校連携。</pre>
+        </div>
+      </div>
+    </details>
+
+    <div class="card">
+      <h3>✍️ 最小フォームから作成（LLM不要・オフライン可）</h3>
+      <div class="row">
+        <div>
+          <label>日付</label>
+          <input id="f_date" type="date" />
+        </div>
+        <div>
+          <label>面談名</label>
+          <input id="f_name" type="text" placeholder="例：田中さん家庭面談" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>参加者（進行・回答者）</label>
+          <input id="f_host" type="text" placeholder="例：松下理恵" />
+        </div>
+        <div>
+          <label>参加者（相談者）</label>
+          <input id="f_client" type="text" placeholder="例：田中さん" />
+        </div>
+      </div>
+      <div>
+        <label>その他の参加者</label>
+        <input id="f_others" type="text" placeholder="例：母、担任 など" />
+      </div>
+      <div class="row">
+        <div>
+          <label>現状・背景</label>
+          <textarea id="f_bg" placeholder="できる限り事実ベースで"></textarea>
+        </div>
+        <div>
+          <label>課題・悩み（箇条書き）</label>
+          <textarea id="f_issues" placeholder="・欠席が増えている
+・生活リズムが夜型 など"></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>分析・見解</label>
+          <textarea id="f_view" placeholder="医学的・心理的な見立てなど"></textarea>
+        </div>
+        <div>
+          <label>具体的な対応策・提案</label>
+          <textarea id="f_actions" placeholder="家庭・学校・本人への関わり"></textarea>
+        </div>
+      </div>
+      <div>
+        <label>今後のアクションプラン</label>
+        <textarea id="f_next" placeholder="期日・担当・優先順位"></textarea>
+      </div>
+      <div>
+        <label>まとめ（安心メッセージ含む）</label>
+        <textarea id="f_sum" placeholder="全体方針・支援の視点・励まし"></textarea>
+      </div>
+      <div class="actions">
+        <button id="genForm" class="ghost" type="button">フォームから作成（LLMなし）</button>
+      </div>
+      <p class="tiny">※ まずはフォームで叩き台を作成→編集→必要ならLLM要約に回す、の流れが安全です。</p>
+    </div>
+
     <div class="card">
       <label>出力（カルテ用Markdown）</label>
       <textarea id="out" class="mono" placeholder="ここに結果が表示されます"></textarea>
       <div class="foot tiny">テンプレートは「カルテ用」既定フォーマットに準拠しています。Notionにそのまま貼り付け可。</div>
     </div>
 
-    <div class="tiny">Tips: 長文PDF/DOCXは自動でチャンク分割→段階要約→最終整形。初回のみモデルを端末にキャッシュ（数百MB〜）。WebGPU未対応でも動作しますが速度は低下します。</div>
+    <div class="tiny">Tips: 長文は自動で分割→段階要約→多段圧縮→最終整形。入力不足の場合はチェックリストを返します。初回のみモデルを端末にキャッシュ（数百MB〜）。</div>
 
     <noscript>このアプリを利用するには JavaScript を有効にしてください。</noscript>
   </div>
 
   <!-- 依存ライブラリ（CDN） -->
-  <!-- PDF.js -->
   <script src="https://unpkg.com/pdfjs-dist@3.2.146/build/pdf.min.js"></script>
-  <script>
-    if (window['pdfjsLib']) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.2.146/build/pdf.worker.min.js';
-    }
-  </script>
-  <!-- DOCX → Text: mammoth.js -->
+  <script>if (window['pdfjsLib']) { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.2.146/build/pdf.worker.min.js'; }</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.10.0/mammoth.browser.min.js"></script>
 
-  <!-- メインスクリプト（動的importでCDNフォールバック対応） -->
+  <!-- メインスクリプト -->
   <script type="module">
     const $ = (s)=>document.querySelector(s);
-    const el = { file:$('#file'), model:$('#model'), manual:$('#manual'), run:$('#run'), copy:$('#copy'), dl:$('#download'), out:$('#out'), bar:$('#pbar'), status:$('#status'), gpu:$('#gpu'), clear:$('#clear'), drop:$('#drop') };
+    const el = { file:$('#file'), model:$('#model'), manual:$('#manual'), run:$('#run'), copy:$('#copy'), dl:$('#download'), out:$('#out'), bar:$('#pbar'), status:$('#status'), gpu:$('#gpu'), clear:$('#clear'), drop:$('#drop'),
+                 f_date:$('#f_date'), f_name:$('#f_name'), f_host:$('#f_host'), f_client:$('#f_client'), f_others:$('#f_others'), f_bg:$('#f_bg'), f_issues:$('#f_issues'), f_view:$('#f_view'), f_actions:$('#f_actions'), f_next:$('#f_next'), f_sum:$('#f_sum'), genForm:$('#genForm') };
 
-    // Drag & Drop UI
+    /* 設定（コンテキスト長 & 品質） */
+    const CHUNK_CHARS = 1800;      // 1チャンク最大文字数（安全側）
+    const BULLET_MAX_ITEMS = 12;   // メモの最大項目数
+    const BULLET_MAX_LEN = 60;     // 各項目の最大全角文字数
+    const GROUP_SIZE = 8;          // 中間バッチ単位
+
+    /* Drag & Drop */
     ;(()=>{
       const prevent = e=>{ e.preventDefault(); e.stopPropagation(); };
       ['dragenter','dragover','dragleave','drop'].forEach(ev=>{ document.body.addEventListener(ev, prevent, false); });
-      ['dragenter','dragover'].forEach(()=>{ el.drop?.classList.add('drag'); });
-      ['dragleave','drop'].forEach(()=>{ el.drop?.classList.remove('drag'); });
-      el.drop?.addEventListener('drop', e=>{ const files = e.dataTransfer.files; if (files && files.length) el.file.files = files; });
+      el.drop?.addEventListener('dragenter', ()=> el.drop.classList.add('drag'));
+      el.drop?.addEventListener('dragleave', ()=> el.drop.classList.remove('drag'));
+      el.drop?.addEventListener('drop', e=>{ const files = e.dataTransfer.files; if (files && files.length) el.file.files = files; el.drop.classList.remove('drag'); });
     })();
 
-    // WebGPUチェック
+    /* 環境表示 */
     if (navigator.gpu) { el.gpu.innerHTML = 'WebGPU: <span class="ok">利用可（高速）</span>'; }
     else { el.gpu.innerHTML = 'WebGPU: <span class="err">未対応</span>（CPU/WASMで実行、時間がかかる場合があります）'; }
 
     function setProgress(pct, msg){ if(el.bar) el.bar.style.width = `${Math.min(100,Math.max(0,pct))}%`; if(msg) el.status.textContent = msg; }
 
-    // WebLLM のCDNフォールバック
+    /* WebLLM 動的import + フォールバック */
     let webllm = null;
     const cdns = [
       'https://unpkg.com/@mlc-ai/web-llm@0.2.79/lib/index.js',
       'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/lib/index.js'
     ];
-    for (const url of cdns){
-      try{ webllm = await import(url); break; } catch(e){ console.warn('WebLLM import failed:', url, e); }
-    }
-    if (!webllm){
-      setProgress(0, 'エラー: WebLLMが読み込めません。ネットワーク/社内フィルタを確認してください。');
-      // クリック不能に見える問題: 初期化未完了ではボタン無効化
-      el.run.disabled = true;
-      throw new Error('WebLLM import failed');
-    }
+    for (const url of cdns){ try{ webllm = await import(url); break; } catch(e){ console.warn('WebLLM import failed:', url, e); } }
+    if (!webllm){ setProgress(0, 'エラー: WebLLMが読み込めません。ネットワークをご確認ください。'); el.run.disabled = true; throw new Error('WebLLM import failed'); }
 
-    // ライブラリ読込に成功 → ボタンを有効化
-    el.run.disabled = false;
-    setProgress(2, 'モデル初期化を開始できます');
+    el.run.disabled = false; setProgress(2, 'モデル初期化を開始できます');
 
     let engine = null;
     async function ensureEngine(){
@@ -173,7 +262,7 @@
         return value || '';
       }
       if (ext === 'pdf'){
-        if (!window['pdfjsLib']) throw new Error('PDF.js が読み込まれていません');
+        if (!window['pdfjsLib']) throw new Error('PDF.js が読み込めません');
         const buf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
         let text = '';
@@ -188,20 +277,58 @@
       throw new Error('未対応の拡張子です');
     }
 
-    function chunk(str, size=6000){
+    function chunkByChars(str, size=CHUNK_CHARS){
       const out=[]; let i=0; const arr=[...str];
       while(i<arr.length){ out.push(arr.slice(i, i+size).join('')); i+=size; }
       return out;
     }
 
-    const TEMPLATE = `### 【[日付] [面談名] 記録】\n\n#### 参加者\n- 進行・回答者：\n- 相談者：\n- その他の参加者：\n\n---\n\n## 1. 相談内容\n\n### (1) 相談者の現状・背景（できる限り詳細に、文章形式で記述）\n\n### (2) 相談者の課題・悩み（箇条書き＋必要に応じて補足説明）\n\n---\n\n## 2. 回答とアドバイス\n\n### (1) 回答者の分析・見解（医学的・心理的な見立て、状況理解）\n\n### (2) 具体的な対応策・提案（家庭・学校・本人への関わりを含む）\n\n---\n\n## 3. 今後のアクションプラン（できるだけ具体的に、優先順位を含めて）\n\n---\n\n### まとめ（全体の方向性・支援の視点・安心を与える言葉を含めて記述）`;
+    /* 入力健全性チェック：テンプレ見出しだけ・短すぎ・無内容 */
+    function looksLikeTemplateOnly(s){
+      if (!s) return true;
+      const body = s.replace(/\s+/g,'');
+      const headers = ['【','参加者','相談内容','回答とアドバイス','今後のアクション','まとめ'];
+      const headerHits = headers.filter(h=> body.includes(h)).length;
+      return (body.length < 200) || (headerHits >= 3 && body.length < 800);
+    }
 
-    const SYS = `あなたは日本語で専門的かつ簡潔に記述する専門ライターです。与えられた資料から、指示された「カルテ用」テンプレートに厳密に沿ってMarkdownでまとめてください。事実に忠実に、過剰な推測や誇張は避けます。見出し・区切り線・箇条書きの体裁を必ず維持してください。`;
+    const TEMPLATE = `### 【[日付] [面談名] 記録】
+
+#### 参加者
+- 進行・回答者：
+- 相談者：
+- その他の参加者：
+
+---
+
+## 1. 相談内容
+
+### (1) 相談者の現状・背景（できる限り詳細に、文章形式で記述）
+
+### (2) 相談者の課題・悩み（箇条書き＋必要に応じて補足説明）
+
+---
+
+## 2. 回答とアドバイス
+
+### (1) 回答者の分析・見解（医学的・心理的な見立て、状況理解）
+
+### (2) 具体的な対応策・提案（家庭・学校・本人への関わりを含む）
+
+---
+
+## 3. 今後のアクションプラン（できるだけ具体的に、優先順位を含めて）
+
+---
+
+### まとめ（全体の方向性・支援の視点・安心を与える言葉を含めて記述）`;
+
+    const SYS = `あなたは日本語で専門的かつ簡潔に記述する専門ライターです。与えられた資料から、指示された「カルテ用」テンプレートに厳密に沿ってMarkdownでまとめてください。事実に忠実に、過剰な推測や誇張は避けます。見出し・区切り線・箇条書きの体裁を必ず維持してください。もし資料が不十分であれば、必要な追加入力のチェックリストを簡潔な箇条書きで提示してください。`;
 
     async function chat(messages, stream=false){
       const eng = await ensureEngine();
       if (stream){
-        let acc = '';
+        let acc='';
         const chunks = await eng.chat.completions.create({ messages, stream:true, temperature:0.2 });
         for await (const ch of chunks){ acc += ch?.choices?.[0]?.delta?.content || ''; el.out.value = acc; }
         return acc;
@@ -214,76 +341,182 @@
     function buildChunkPrompt(text){
       return [
         { role:'system', content: SYS },
-        { role:'user', content: `以下は資料の一部です。後で全体を統合します。重要な事実・エピソード・数値・発言・時系列を「簡潔な箇条書きメモ」で抽出してください。最大20項目。原文のニュアンスを保ちます。\n\n--- 元テキスト ---\n${text}` }
+        { role:'user', content:
+`以下は資料の一部です。後で全体を統合します。重要な事実・エピソード・数値・発言・時系列を「簡潔な箇条書きメモ」で抽出してください。
+
+- 最大${BULLET_MAX_ITEMS}項目
+- 各項目は全角${BULLET_MAX_LEN}字以内
+- 重複表現は統合
+- 出力は箇条書きのみ
+
+資料：
+${text}` }
+      ];
+    }
+
+    function buildCompressPrompt(bullets){
+      return [
+        { role:'system', content: SYS },
+        { role:'user', content:
+`以下の箇条書きを、情報を落とし過ぎないように統合・要約してください。
+
+- 最大${BULLET_MAX_ITEMS}項目
+- 各項目は全角${BULLET_MAX_LEN}字以内
+- 出力は箇条書きのみ
+
+【箇条書き】
+${bullets}` }
       ];
     }
 
     function buildFinalPrompt(bullets){
       return [
         { role:'system', content: SYS },
-        { role:'user', content: `以下の箇条書きメモのみを根拠に、テンプレートに厳密準拠でカルテを作成してください。推測での補完は禁止。\n\n【テンプレート】\n${TEMPLATE}\n\n【箇条書きメモ（統合）】\n${bullets}\n\n出力はMarkdownのみ。冒頭にテンプレートのタイトル行を含め、適切に要約・構成してください。` }
+        { role:'user', content:
+`以下の箇条書きメモのみを根拠に、テンプレートに厳密準拠でカルテを作成してください。推測での補完は禁止。
+
+【テンプレート】
+${TEMPLATE}
+
+【箇条書きメモ（統合）】
+${bullets}
+
+出力はMarkdownのみ。冒頭にテンプレートのタイトル行を含め、適切に要約・構成してください。` }
       ];
     }
 
     function sanitize(s){ return (s||'').replace(/\u0000/g,'').trim(); }
 
-    // クリック: 初期状態で無効だが、WebLLM読込後に有効化される
+    /* 実行 */
     el.run.addEventListener('click', async () => {
       try{
         if (el.run.disabled) { setProgress(0, 'まだ初期化中です。数秒お待ちください。'); return; }
-        el.out.value = '';
+        el.out.value='';
         setProgress(1, '入力を準備中…');
         const file = el.file.files?.[0] || null;
         const pasted = sanitize(el.manual.value);
         const text = pasted || await readFileAsText(file);
         if (!text) { setProgress(0, 'テキストがありません（ファイル選択 or ペースト）'); return; }
 
-        setProgress(5, 'チャンク分割…');
-        const chunks = chunk(text, 6000);
+        // テンプレのみ・短すぎる入力は即ガイド表示
+        if (looksLikeTemplateOnly(text)){
+          const guide = `入力が不足しています。以下の最低限の情報を追記してください。
 
-        // 1段階目：各チャンクを要点抽出
-        let allBullets = '';
-        for (let i=0;i<chunks.length;i++){
-          setProgress(5 + Math.round((i/chunks.length)*60), `要点抽出 ${i+1}/${chunks.length}`);
-          const memo = await chat( buildChunkPrompt(chunks[i]) );
-          allBullets += `\n\n### Memo ${i+1}\n` + memo;
+- 日付・面談名
+- 参加者（進行/相談者/同席者）
+- 事実のメモ（発言・数字・出来事・時系列）
+- 課題（2〜6項目）
+
+※ 下の「最小フォーム」からも作成できます。`;
+          el.out.value = guide;
+          setProgress(0, '入力不足：ガイドを出力しました');
+          return;
         }
 
-        // 2段階目：統合して最終カルテ整形（ストリーミング表示）
+        // 1) 分割
+        setProgress(5, 'チャンク分割…');
+        const chunks = chunkByChars(text, CHUNK_CHARS);
+
+        // 2) 各チャンク→箇条書き
+        const memos = [];
+        for (let i=0;i<chunks.length;i++){
+          setProgress(5 + Math.round((i/chunks.length)*40), `要点抽出 ${i+1}/${chunks.length}`);
+          const memo = await chat( buildChunkPrompt(chunks[i]) );
+          memos.push(memo);
+        }
+
+        // 3) 中間統合（多段圧縮）
+        setProgress(50, '中間統合…');
+        let grouped = [];
+        for (let i=0;i<memos.length;i+=GROUP_SIZE){
+          const groupText = memos.slice(i, i+GROUP_SIZE).join('\n');
+          const compact = await chat( buildCompressPrompt(groupText) );
+          grouped.push(compact);
+        }
+        let mergedBullets = grouped.join('\n');
+        if (mergedBullets.length > 4000){
+          setProgress(65, '追加圧縮…');
+          mergedBullets = await chat( buildCompressPrompt(mergedBullets) );
+        }
+
+        // 4) 最終整形
         setProgress(75, '最終整形…');
-        const finalMd = await chat( buildFinalPrompt(allBullets), true );
-        el.out.value = finalMd;
+        const finalMd = await chat( buildFinalPrompt(mergedBullets), true );
+        el.out.value = finalMd || '（結果なし）';
         setProgress(100, '完了');
       }catch(err){
         console.error(err);
-        setProgress(0, 'エラー: ' + (err?.message || err));
+        const msg = String(err?.message||err);
+        if (msg.includes('context window') || msg.includes('exceed')){
+          setProgress(0, 'エラー: モデルのコンテキスト長を超えました。自動分割・圧縮を強化しましたので、再実行してください。');
+        } else {
+          setProgress(0, 'エラー: ' + msg);
+        }
       }
     });
 
-    el.copy.addEventListener('click', async ()=>{
-      if (!el.out.value) return; await navigator.clipboard.writeText(el.out.value); el.status.textContent = 'コピーしました';
+    /* フォーム → 直接Markdown生成（LLM不要） */
+    el.genForm.addEventListener('click', ()=>{
+      const date = (el.f_date.value || '［日付未記入］');
+      const name = (el.f_name.value || '［面談名未記入］');
+      const host = (el.f_host.value || '');
+      const client = (el.f_client.value || '');
+      const others = (el.f_others.value || '');
+      const bg = (el.f_bg.value || '');
+      const issues = (el.f_issues.value || '');
+      const view = (el.f_view.value || '');
+      const actions = (el.f_actions.value || '');
+      const next = (el.f_next.value || '');
+      const sum = (el.f_sum.value || '');
+
+      const md = `### 【${date} ${name} 記録】
+
+#### 参加者
+- 進行・回答者：${host}
+- 相談者：${client}
+- その他の参加者：${others}
+
+---
+
+## 1. 相談内容
+
+### (1) 相談者の現状・背景
+${bg}
+
+### (2) 相談者の課題・悩み
+${issues}
+
+---
+
+## 2. 回答とアドバイス
+
+### (1) 回答者の分析・見解
+${view}
+
+### (2) 具体的な対応策・提案
+${actions}
+
+---
+
+## 3. 今後のアクションプラン
+${next}
+
+---
+
+### まとめ
+${sum}`;
+      el.out.value = md;
+      setProgress(100, 'フォームから作成しました');
     });
 
-    el.dl.addEventListener('click', ()=>{
-      if (!el.out.value) return;
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth()+1).padStart(2,'0');
-      const d = String(now.getDate()).padStart(2,'0');
-      const blob = new Blob([el.out.value], { type:'text/markdown;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `karte-summary_${y}${m}${d}.md`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+    /* 汎用操作 */
+    el.copy.addEventListener('click', async ()=>{ if (!el.out.value) return; await navigator.clipboard.writeText(el.out.value); el.status.textContent = 'コピーしました'; });
+    el.dl.addEventListener('click', ()=>{ if (!el.out.value) return;
+      const now = new Date(); const y = now.getFullYear(); const m = String(now.getMonth()+1).padStart(2,'0'); const d = String(now.getDate()).padStart(2,'0');
+      const blob = new Blob([el.out.value], { type:'text/markdown;charset=utf-8' }); const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `karte-summary_${y}${m}${d}.md`; a.click(); URL.revokeObjectURL(a.href);
     });
-
-    el.clear.addEventListener('click', ()=>{
-      el.file.value = '';
-      el.manual.value = '';
-      el.out.value = '';
-      setProgress(0, '未実行');
-    });
+    el.clear.addEventListener('click', ()=>{ el.file.value=''; el.manual.value=''; el.out.value=''; setProgress(0,'未実行'); });
   </script>
 </body>
 </html>
